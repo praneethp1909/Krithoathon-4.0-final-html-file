@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Adaptive Quest Engine</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  /* ======== KINETIC TYPOGRAPHY DESIGN SYSTEM ======== */
+  :root {
+    /* Core Palette */
+    --bg: #09090B;
+    --fg: #FAFAFA;
+    --muted: #27272A;
+    --muted-fg: #A1A1AA;
+    --accent: #DFE104;
+    --accent-fg: #000000;
+    --border: #3F3F46;
+
+    /* Semantic aliases for legacy references */
+    --gold-2: var(--accent);
+    --gold-3: var(--accent);
+    --gold-1: var(--accent);
+    --parch-bright: var(--fg);
+    --parch-text: var(--fg);
+    --ash-2: var(--muted-fg);
+    --ash-1: var(--muted);
+    --rust-2: var(--border);
+    --bg-void: var(--bg);
+    --crimson-3: #ef4444;
+    --green: #22c55e;
+    --cyan: #38bdf8;
+    --cyan2: #7dd3fc;
+    --soul-1: #60a5fa;
+    --purple: #a855f7;
+    --orange: #f97316;
+    --red: #ef4444;
+    --text: var(--fg);
+    --textdim: var(--muted-fg);
+  }
+
+  /* ======== NOISE TEXTURE OVERLAY ======== */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+    opacity: 0.03;
+  }
+
+  *,*::before,*::after { box-sizing: border-box; }
+  html, body, #root { height: 100%; margin: 0; }
+  body {
+    margin: 0;
+    font-family: 'Space Grotesk', sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: var(--accent); color: var(--accent-fg); }
+
+  /* ======== ANIMATIONS ======== */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse-ring { 0% { r: 34; opacity: 0.8; } 100% { r: 52; opacity: 0; } }
+  .pulse-ring { animation: pulse-ring 1.8s ease-out infinite; fill: none; stroke-width: 2.5; }
+  @keyframes float-up { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-64px); opacity: 0; } }
+  .xp-fly { animation: float-up 1.1s ease-out forwards; }
+  @keyframes slide-in { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+  .slide-in { animation: slide-in 0.22s ease-out; }
+  @keyframes fadeUp { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+  @keyframes accentPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(223,225,4,0.3); } 50% { box-shadow: 0 0 0 8px rgba(223,225,4,0); } }
+  @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+  @keyframes confetti-burst { 0% { transform: translate(0,0) rotate(0deg); opacity: 1; } 100% { transform: translate(var(--dx),var(--dy)) rotate(540deg); opacity: 0; } }
+  .confetti-piece { position: absolute; width: 7px; height: 7px; border-radius: 0; pointer-events: none; animation: confetti-burst 1.1s cubic-bezier(0.22,1,0.36,1) forwards; }
+
+  /* ======== MARQUEE STRIP ======== */
+  .marquee-track { overflow: hidden; white-space: nowrap; width: 100%; }
+  .marquee-inner { display: inline-flex; animation: marquee 18s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .marquee-inner { animation: none; } }
+
+  /* ======== LOGIN SCREEN ======== */
+  .realm-stage {
+    position: relative; z-index: 2;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+  }
+
+  /* Big background letter */
+  .realm-stage::after {
+    content: "AQ";
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: clamp(12rem, 35vw, 28rem);
+    color: var(--muted);
+    letter-spacing: -0.06em;
+    line-height: 1;
+    pointer-events: none;
+    z-index: 0;
+    user-select: none;
+  }
+
+  .cartouche {
+    position: relative;
+    z-index: 2;
+    width: 100%; max-width: 420px;
+    padding: 44px 40px 40px;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    animation: fadeUp 0.5s ease-out both;
+  }
+
+  /* Top accent line */
+  .cartouche::before {
+    content: "";
+    position: absolute;
+    top: -2px; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  /* Hide old decorative elements */
+  .corner-rune, .cartouche-bracket, .crest, .rune-divider { display: none !important; }
+
+  .realm-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+    text-align: left;
+    margin: 0 0 16px;
+  }
+
+  .realm-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    letter-spacing: -0.03em;
+    line-height: 0.95;
+    text-transform: uppercase;
+    color: var(--fg);
+    text-align: left;
+    margin: 0 0 8px;
+  }
+
+  .realm-title span { color: var(--accent); }
+
+  .realm-subtitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-style: normal;
+    font-size: 14px;
+    color: var(--muted-fg);
+    text-align: left;
+    margin: 0 0 36px;
+    font-weight: 400;
+  }
+
+  .field { position: relative; margin-bottom: 20px; }
+
+  .field-label {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+    margin: 0 0 8px;
+    font-weight: 700;
+  }
+
+  .rune-input {
+    width: 100%;
+    padding: 14px 0;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid var(--border);
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .rune-input::placeholder { color: var(--muted); font-weight: 400; }
+  .rune-input:hover { border-color: var(--muted-fg); }
+  .rune-input:focus { border-color: var(--accent); }
+
+  .reveal-toggle {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-top: 11px;
+    padding: 4px 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+    background: transparent;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  .reveal-toggle:hover { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+
+  .err-scroll {
+    margin: 4px 0 16px;
+    padding: 12px 14px;
+    background: rgba(239,68,68,0.06);
+    border: 2px solid rgba(239,68,68,0.4);
+    border-left: 4px solid #ef4444;
+    color: #fca5a5;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+  }
+  .err-scroll::before { content: "✕  "; color: #ef4444; margin-right: 2px; }
+
+  .ember-button {
+    position: relative;
+    width: 100%;
+    margin-top: 8px;
+    padding: 18px 24px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    border: 2px solid var(--accent);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .ember-button:hover { transform: scale(1.02); box-shadow: 0 0 0 4px rgba(223,225,4,0.2); }
+  .ember-button:active { transform: scale(0.98); }
+  .ember-button .glyph-prefix { display: none; }
+
+  .codex-hint {
+    margin-top: 28px;
+    padding: 14px 16px;
+    background: var(--muted);
+    border: 2px solid var(--border);
+    border-left: 4px solid var(--accent);
+  }
+  .codex-hint .codex-label {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: var(--muted-fg);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .codex-hint .codex-line {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--fg);
+    letter-spacing: 0.02em;
+    line-height: 1.9;
+  }
+  .codex-hint .codex-line span { color: var(--accent); }
+
+  .footer-sigil {
+    margin-top: 24px;
+    text-align: left;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--muted-fg);
+    text-transform: uppercase;
+  }
+  .footer-sigil::before, .footer-sigil::after { content: none; }
+
+  /* ======== DASHBOARD ======== */
+  .dash-root { position: relative; z-index: 2; min-height: 100vh; display: flex; flex-direction: column; color: var(--fg); font-family: 'Space Grotesk', sans-serif; }
+  .font-display { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+  .font-mono { font-family: 'Space Mono', monospace; }
+
+  /* Panel = sharp bordered card */
+  .panel {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    position: relative;
+  }
+  .panel::before { display: none; }
+  /* Hide old panel corners */
+  .panel-corner { display: none !important; }
+
+  .glow-gold { color: var(--accent); }
+  .glow-cyan { color: #38bdf8; }
+
+  .quest-node { cursor: pointer; transition: transform 0.15s ease, filter 0.15s ease; }
+  .quest-node:hover { transform: scale(1.1); filter: brightness(1.2); }
+  .quest-node.locked { cursor: not-allowed; opacity: 0.3; }
+  .quest-node.locked:hover { transform: none; filter: none; }
+
+  .xp-bar { background: var(--muted); border: 1px solid var(--border); overflow: hidden; }
+  .xp-fill { background: var(--accent); transition: width 0.6s ease; }
+
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+  }
+
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .btn-primary {
+    background: var(--accent);
+    border: 2px solid var(--accent);
+    color: var(--accent-fg);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 10px 22px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+  .btn-primary:hover { transform: scale(1.03); box-shadow: 0 0 0 3px rgba(223,225,4,0.25); }
+  .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    border: 2px solid var(--border);
+    color: var(--muted-fg);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+  .btn-ghost:hover { border-color: var(--fg); color: var(--fg); }
+
+  .option-card {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    padding: 14px 18px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: left;
+    width: 100%;
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .option-card:hover:not(:disabled) { border-color: var(--accent); background: rgba(223,225,4,0.04); }
+  .option-card.selected { border-color: var(--accent); background: rgba(223,225,4,0.08); color: var(--fg); }
+  .option-card.correct { border-color: #22c55e; background: rgba(34,197,94,0.08); color: #86efac; }
+  .option-card.wrong { border-color: #ef4444; background: rgba(239,68,68,0.08); color: #fca5a5; }
+  .option-card:disabled { cursor: default; }
+
+  .log-item { border-left: 3px solid; padding: 7px 12px; font-size: 12px; margin-bottom: 6px; font-family: 'Space Grotesk', sans-serif; }
+  .log-correct { border-color: #22c55e; background: rgba(34,197,94,0.05); }
+  .log-wrong { border-color: #ef4444; background: rgba(239,68,68,0.05); }
+  .log-refresher { border-color: #60a5fa; background: rgba(96,165,250,0.05); }
+  .log-mastered { border-color: var(--accent); background: rgba(223,225,4,0.05); }
+
+  .mastery-track { height: 3px; background: var(--muted); overflow: hidden; }
+  .divider { height: 2px; background: var(--border); margin: 0; }
+
+  .map-grid {
+    background-image: radial-gradient(circle, rgba(63,63,70,0.6) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .tooltip-card {
+    background: var(--muted);
+    border: 2px solid var(--border);
+    padding: 14px 16px;
+    border-top: 2px solid var(--accent);
+  }
+
+  .profile-card {
+    border: 2px solid var(--border);
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .profile-card:hover { border-color: var(--muted-fg); background: rgba(255,255,255,0.02); }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+
+  .header-line { height: 2px; background: var(--border); }
+
+  /* ======== HEADER ACCENT BAR ======== */
+  .header-accent-bar {
+    height: 3px;
+    background: var(--accent);
+    width: 100%;
+  }
+
+  .signout-btn {
+    position: fixed;
+    top: 14px; right: 14px;
+    z-index: 60;
+    padding: 8px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted-fg);
+    background: var(--bg);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-weight: 700;
+  }
+  .signout-btn:hover { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+
+  /* ======== MARQUEE ======== */
+  .dash-marquee {
+    background: var(--accent);
+    color: var(--accent-fg);
+    padding: 8px 0;
+    overflow: hidden;
+    border-top: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+  }
+  .dash-marquee .marquee-inner span {
+    display: inline-flex;
+    align-items: center;
+    gap: 32px;
+    padding-right: 64px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  @media (max-width:1024px) { .dash-grid { grid-template-columns: 1fr !important; } }
+  @media (max-width:520px) {
+    .cartouche { padding: 32px 24px 28px; }
+    .realm-title { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* =================== AUTH =================== */
+const USERS = [
+  { email: "admin@gmail.com", password: "admin123" },
+  { email: "student@gmail.com", password: "123456" }
+];
+
+function Login({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+
+  function validate() {
+    if (!email || !password) { setError("Please fill all fields"); return false; }
+    if (!/\S+@\S+\.\S+/.test(email)) { setError("Invalid email format"); return false; }
+    return true;
+  }
+  function handleLogin() {
+    if (!validate()) return;
+    const user = USERS.find(u => u.email === email && u.password === password);
+    if (!user) { setError("Invalid credentials"); return; }
+    setError(""); onLogin(user.email);
+  }
+
+  return (
+    <div className="realm-stage">
+      <div className="cartouche">
+        <p className="realm-eyebrow">— Adaptive Learning Platform —</p>
+        <h2 className="realm-title">Quest<br/><span>Engine</span></h2>
+        <p className="realm-subtitle">Grade 10 Math · Adaptive Intelligence</p>
+        <div className="field">
+          <label className="field-label">Email Address</label>
+          <input type="email" placeholder="your@email.com" className="rune-input" onChange={e => setEmail(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-label">Password</label>
+          <input type={show ? "text" : "password"} placeholder="••••••••" className="rune-input" onChange={e => setPassword(e.target.value)} />
+          <span onClick={() => setShow(!show)} className="reveal-toggle">{show ? "Hide" : "Show"}</span>
+        </div>
+        {error && <p className="err-scroll">{error}</p>}
+        <button onClick={handleLogin} className="ember-button">
+          Access System
+        </button>
+        <div className="codex-hint">
+          <span className="codex-label">— Demo Credentials —</span>
+          <div className="codex-line">
+            <span>admin@gmail.com</span> · admin123<br/>
+            <span>student@gmail.com</span> · 123456
+          </div>
+        </div>
+        <div className="footer-sigil">System Ready · Bonfire Lit</div>
+      </div>
+    </div>
+  );
+}
+
+/* =================== DASHBOARD DATA =================== */
+const SKILL_TREE = [
+  { id:"arith",     title:"Arithmetic Foundations", emoji:"\u{1F9EE}", branch:"Algebra",    x:140, y:520, prereqs:[],                      desc:"Operations, fractions & order of ops." },
+  { id:"exp",       title:"Exponents & Radicals",   emoji:"⚡",    branch:"Algebra",    x:140, y:380, prereqs:["arith"],               desc:"Laws of exponents & roots." },
+  { id:"linear",    title:"Linear Equations",       emoji:"\u{1F4CF}", branch:"Algebra",    x:280, y:300, prereqs:["arith"],               desc:"Solve and graph linear equations." },
+  { id:"systems",   title:"Systems of Equations",   emoji:"\u{1F517}", branch:"Algebra",    x:280, y:160, prereqs:["linear"],              desc:"Substitution & elimination." },
+  { id:"quadratic", title:"Quadratics",             emoji:"\u{1F4C8}", branch:"Algebra",    x:440, y:230, prereqs:["linear","exp"],        desc:"Factoring & the quadratic formula." },
+  { id:"functions", title:"Functions",              emoji:"\u{1F3AF}", branch:"Algebra",    x:440, y:90,  prereqs:["systems","quadratic"], desc:"Domain, range & transformations." },
+  { id:"geom",      title:"Geometry Basics",        emoji:"\u{1F4D0}", branch:"Geometry",   x:600, y:520, prereqs:["arith"],               desc:"Angles, triangles & polygons." },
+  { id:"trig",      title:"Trigonometry",           emoji:"\u{1F53A}", branch:"Geometry",   x:600, y:380, prereqs:["geom","exp"],          desc:"Sine, cosine, tangent ratios." },
+  { id:"coordgeom", title:"Coordinate Geometry",    emoji:"\u{1F5FA}", branch:"Geometry",   x:750, y:300, prereqs:["linear","geom"],       desc:"Distance, midpoint & slope." },
+  { id:"stats",     title:"Statistics & Probability", emoji:"\u{1F3B2}", branch:"Statistics", x:750, y:160, prereqs:["arith"],             desc:"Mean, median, probability trees." },
+];
+const BRANCH_COLORS = {
+  Algebra:    { primary:"#DFE104", soft:"#f5f7a0", ring:"#c9ca00" },
+  Geometry:   { primary:"#38bdf8", soft:"#93dffe", ring:"#22aef0" },
+  Statistics: { primary:"#a855f7", soft:"#d8b4fe", ring:"#9333ea" },
+};
+const QUESTIONS = {
+  arith:{standard:[{q:"Evaluate: 3 + 4 × (6 − 2)",choices:["19","28","22","20"],correct:0,hint:"Brackets first, then multiply before adding."},{q:"Simplify: 2/3 + 1/4",choices:["3/7","11/12","5/12","1/2"],correct:1,hint:"Common denominator of 12."}],refresher:[{q:"What is 2 + 3 × 4?",choices:["14","20","9","24"],correct:0,hint:"Multiply first."}]},
+  exp:{standard:[{q:"Simplify: 2³ × 2⁴",choices:["2⁷","2¹²","4⁷","2¹"],correct:0,hint:"Same base: add exponents."},{q:"√49 + √16 = ?",choices:["11","13","65","9"],correct:0,hint:"7 + 4."}],refresher:[{q:"What is 3²?",choices:["6","9","5","8"],correct:1,hint:"3 × 3."}]},
+  linear:{standard:[{q:"Solve: 2x + 5 = 17",choices:["x = 6","x = 11","x = 4","x = 8"],correct:0,hint:"Subtract 5, divide by 2."},{q:"Slope of y = 3x − 4?",choices:["−4","3","3/4","4"],correct:1,hint:"y = mx + c."}],refresher:[{q:"Solve: x + 3 = 10",choices:["x = 7","x = 13","x = 3","x = 30"],correct:0,hint:"Subtract 3."}]},
+  systems:{standard:[{q:"Solve: x + y = 10 and x − y = 2",choices:["(6, 4)","(4, 6)","(5, 5)","(8, 2)"],correct:0,hint:"Add the equations."}],refresher:[{q:"If x + y = 5 and x = 2, what is y?",choices:["3","7","10","0"],correct:0,hint:"Substitute."}]},
+  quadratic:{standard:[{q:"Factor: x² − 5x + 6",choices:["(x−2)(x−3)","(x+2)(x+3)","(x−1)(x−6)","(x+1)(x−6)"],correct:0,hint:"Multiply to 6, add to −5."},{q:"Roots of x² − 9 = 0?",choices:["x = ±3","x = 9","x = ±9","x = 3"],correct:0,hint:"Difference of squares."}],refresher:[{q:"What is 5²?",choices:["10","25","15","20"],correct:1,hint:"5 × 5."}]},
+  functions:{standard:[{q:"If f(x) = 2x + 1, what is f(3)?",choices:["6","7","5","4"],correct:1,hint:"Substitute x = 3."},{q:"Domain of f(x) = 1/(x−2)?",choices:["x ≠ 0","x ≠ 2","x > 2","All reals"],correct:1,hint:"Denominator can't be zero."}],refresher:[{q:"If f(x) = x + 1, f(4) = ?",choices:["4","5","3","6"],correct:1,hint:"Substitute x = 4."}]},
+  geom:{standard:[{q:"Angles in a triangle sum to?",choices:["90°","180°","270°","360°"],correct:1,hint:"Always 180°."},{q:"Right triangle legs 3 and 4. Hypotenuse?",choices:["5","7","6","12"],correct:0,hint:"3² + 4²."}],refresher:[{q:"How many sides does a triangle have?",choices:["2","3","4","5"],correct:1,hint:"Tri-angle."}]},
+  trig:{standard:[{q:"sin(30°) = ?",choices:["1","1/2","√3/2","0"],correct:1,hint:"Special angle."},{q:"In a right triangle, tan θ = ?",choices:["opp/hyp","adj/hyp","opp/adj","hyp/adj"],correct:2,hint:"SOH-CAH-TOA."}],refresher:[{q:"What does SOH stand for?",choices:["Sin=Opp/Hyp","Sin=Opp/Adj","Sin=Adj/Hyp","Sum of H"],correct:0,hint:"S-O-H."}]},
+  coordgeom:{standard:[{q:"Distance between (0,0) and (3,4)?",choices:["5","7","25","√7"],correct:0,hint:"√(3² + 4²)."},{q:"Midpoint of (2,4) and (6,8)?",choices:["(4,6)","(8,12)","(3,6)","(4,4)"],correct:0,hint:"Average coords."}],refresher:[{q:"Average of 2 and 6?",choices:["3","4","5","8"],correct:1,hint:"(2+6)/2."}]},
+  stats:{standard:[{q:"Mean of 4, 6, 8, 10?",choices:["6","7","8","9"],correct:1,hint:"Sum / count."},{q:"Probability of rolling a 6 on a fair die?",choices:["1/2","1/3","1/6","1/12"],correct:2,hint:"1 of 6 outcomes."}],refresher:[{q:"What is (2 + 4)/2?",choices:["2","3","6","4"],correct:1,hint:"6 / 2."}]},
+};
+const INITIAL_PROFILES = {
+  struggling:{ id:"struggling", name:"Alex Rivera", avatar:"\u{1F98A}", xp:45, level:2, streak:1, mastery:{arith:58,exp:20,linear:12,systems:0,quadratic:0,functions:0,geom:35,trig:0,coordgeom:0,stats:15}, recentMistakes:["linear","exp"], completed:[] },
+  average:   { id:"average",    name:"Priya Sharma", avatar:"\u{1F43C}", xp:180, level:5, streak:6, mastery:{arith:88,exp:70,linear:75,systems:55,quadratic:40,functions:15,geom:80,trig:45,coordgeom:30,stats:50}, recentMistakes:["quadratic"], completed:["arith"] },
+  advanced:  { id:"advanced",   name:"Kenji Tanaka", avatar:"\u{1F985}", xp:410, level:9, streak:14, mastery:{arith:98,exp:95,linear:92,systems:88,quadratic:85,functions:70,geom:95,trig:82,coordgeom:78,stats:80}, recentMistakes:[], completed:["arith","exp","linear","geom"] },
+};
+const XP_PER_LEVEL = 50;
+const MASTERY_THRESHOLD = 80;
+const levelFromXp = xp => Math.floor(xp / XP_PER_LEVEL) + 1;
+const xpIntoLevel = xp => xp % XP_PER_LEVEL;
+
+function nodeStatus(node, profile){
+  const m = profile.mastery[node.id] ?? 0;
+  if (m >= MASTERY_THRESHOLD) return "mastered";
+  const unlocked = node.prereqs.every(p => (profile.mastery[p] ?? 0) >= 50);
+  if (!unlocked) return "locked";
+  if (m > 0) return "in_progress";
+  return "available";
+}
+function mockRecommend(profile){
+  const candidates = SKILL_TREE.filter(n => {
+    const unlocked = n.prereqs.every(p => (profile.mastery[p] ?? 0) >= 50);
+    return unlocked && (profile.mastery[n.id] ?? 0) < MASTERY_THRESHOLD;
+  });
+  const mistakeHit = candidates.find(n => profile.recentMistakes.includes(n.id));
+  const pick = mistakeHit || candidates.sort((a,b) => (profile.mastery[a.id] ?? 0) - (profile.mastery[b.id] ?? 0))[0];
+  if (!pick) return { nodeId:null, reason:"You've mastered everything! Ask your teacher for bonus challenges." };
+  const reasons = {
+    struggling:`Start here — your arithmetic base needs shoring up before ${pick.title.toLowerCase()} will click.`,
+    average:`You're close to mastering ${pick.title}. Another 1-2 quests should push you over.`,
+    advanced:`Time to level up! ${pick.title} is your next frontier.`,
+  };
+  return { nodeId:pick.id, reason:reasons[profile.id] || `Recommended: ${pick.title}.` };
+}
+async function geminiRecommend({ apiKey, profile }){
+  const unlocked = SKILL_TREE.filter(n => n.prereqs.every(p => (profile.mastery[p] ?? 0) >= 50) && (profile.mastery[n.id] ?? 0) < MASTERY_THRESHOLD);
+  const summary = { student:profile.name, profileType:profile.id, level:profile.level, xp:profile.xp, streak:profile.streak, recentMistakes:profile.recentMistakes, completed:profile.completed, mastery:profile.mastery, candidateQuests:unlocked.map(n => ({ id:n.id, title:n.title, branch:n.branch, mastery:profile.mastery[n.id] ?? 0, prereqs:n.prereqs })) };
+  const prompt = `You are an encouraging Grade 10 math tutor.\nReturn ONLY JSON: {"nodeId":"string","reason":"string"}\nnodeId must be one of candidateQuests ids. Keep reason 1-2 sentences. Prefer topics where student made mistakes.\nStudent Data:\n${JSON.stringify(summary,null,2)}`;
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ contents:[{ parts:[{ text:prompt }] }] }) });
+  if (!response.ok) { const err = await response.text(); throw new Error(`Gemini API error: ${err}`); }
+  const data = await response.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("Invalid Gemini response");
+  const parsed = JSON.parse(match[0]);
+  if (!SKILL_TREE.find(n => n.id === parsed.nodeId)) throw new Error(`Invalid nodeId: ${parsed.nodeId}`);
+  return parsed;
+}
+
+/* =================== DASHBOARD COMPONENTS =================== */
+function Header({ profile, onOpenSettings }){
+  const pct = Math.min(100, (xpIntoLevel(profile.xp) / XP_PER_LEVEL) * 100);
+  const profileColors = { struggling:"#ef4444", average:"#DFE104", advanced:"#38bdf8" };
+  const statusLabel = { struggling:"STRUGGLING", average:"AVERAGE", advanced:"ADVANCED" };
+  return (
+    <header style={{ background:"var(--bg)", borderBottom:"2px solid var(--border)" }}>
+      {/* Kinetic marquee strip */}
+      <div className="dash-marquee">
+        <div className="marquee-track">
+          <div className="marquee-inner">
+            {[...Array(2)].map((_,ri) => (
+              <span key={ri}>
+                ADAPTIVE QUEST ENGINE &nbsp;✦&nbsp; GRADE 10 MATH &nbsp;✦&nbsp;
+                ALGEBRA &nbsp;·&nbsp; GEOMETRY &nbsp;·&nbsp; STATISTICS &nbsp;✦&nbsp;
+                BONFIRE LIT &nbsp;✦&nbsp; ADAPTIVE QUEST ENGINE &nbsp;✦&nbsp;
+                LVL {profile.level} &nbsp;·&nbsp; {profile.xp} XP &nbsp;✦&nbsp;
+                STREAK {profile.streak} &nbsp;✦&nbsp;
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{ maxWidth:1400, margin:"0 auto", padding:"0 24px", height:60, display:"flex", alignItems:"center", gap:24 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:20, fontWeight:700, color:"var(--fg)", letterSpacing:"-0.03em", textTransform:"uppercase", lineHeight:1 }}>
+            AQ<span style={{ color:"var(--accent)" }}>.</span>
+          </div>
+          <div style={{ width:1, height:24, background:"var(--border)" }} />
+          <div className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.2em", textTransform:"uppercase" }}>Engine v3</div>
+        </div>
+        <div style={{ flex:1 }} />
+        <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+          {/* Streak */}
+          <div style={{ display:"flex", alignItems:"center", gap:6, padding:"5px 12px", border:"2px solid var(--border)", background:"var(--muted)" }}>
+            <span style={{ fontSize:12 }}>🔥</span>
+            <span className="font-mono" style={{ fontSize:12, color:"var(--accent)", fontWeight:700 }}>{profile.streak}</span>
+          </div>
+          {/* Level & XP */}
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <div style={{ textAlign:"right" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:6, justifyContent:"flex-end", marginBottom:4 }}>
+                <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.14em" }}>LV</span>
+                <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:22, fontWeight:700, color:"var(--accent)", lineHeight:1, letterSpacing:"-0.04em" }}>{profile.level}</span>
+              </div>
+              <div style={{ width:90, marginTop:2 }}>
+                <div className="xp-bar" style={{ height:3 }}>
+                  <div className="xp-fill" style={{ height:"100%", width:pct + "%" }} />
+                </div>
+                <div className="font-mono" style={{ fontSize:8, color:"var(--muted-fg)", marginTop:2, textAlign:"right" }}>{profile.xp} XP</div>
+              </div>
+            </div>
+            {/* Avatar */}
+            <div style={{ width:36, height:36, border:`2px solid ${profileColors[profile.id]}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, background:"var(--muted)" }}>{profile.avatar}</div>
+          </div>
+          {/* Name & status */}
+          <div>
+            <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:13, fontWeight:700, color:"var(--fg)", letterSpacing:"-0.01em", textTransform:"uppercase" }}>{profile.name}</div>
+            <div className="badge" style={{ background:`${profileColors[profile.id]}18`, color:profileColors[profile.id], border:`2px solid ${profileColors[profile.id]}50` }}>{statusLabel[profile.id]}</div>
+          </div>
+          <button onClick={onOpenSettings} title="Settings" style={{ width:34, height:34, border:"2px solid var(--border)", background:"transparent", color:"var(--muted-fg)", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, fontFamily:"'Space Grotesk',sans-serif", transition:"all 0.15s" }} onMouseOver={e=>{e.currentTarget.style.borderColor="var(--fg)";e.currentTarget.style.color="var(--fg)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--border)";e.currentTarget.style.color="var(--muted-fg)"}}>⚙</button>
+        </div>
+      </div>
+      <div className="header-line" />
+    </header>
+  );
+}
+
+function ProfileSwitcher({ activeId, profiles, onSelect }){
+  const colors = { struggling:"#ef4444", average:"#DFE104", advanced:"#38bdf8" };
+  const labels = { struggling:"STRUGGLING", average:"AVERAGE", advanced:"ADVANCED" };
+  return (
+    <div className="panel" style={{ padding:16 }}>
+      <div className="section-label">Heroes</div>
+      <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+        {Object.values(profiles).map(p => {
+          const active = p.id === activeId;
+          const c = colors[p.id];
+          return (
+            <div key={p.id} onClick={() => onSelect(p.id)} className="profile-card" style={{ position:"relative", borderColor:active ? c : "var(--border)", background:active ? `${c}0e` : "transparent" }}>
+              {active && <div style={{ position:"absolute", left:-2, top:-2, bottom:-2, width:3, background:c }} />}
+              <div style={{ display:"flex", alignItems:"center", gap:10, paddingLeft:active ? 6 : 0 }}>
+                <div style={{ fontSize:22 }}>{p.avatar}</div>
+                <div style={{ flex:1 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:2 }}>
+                    <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:13, fontWeight:700, color:active ? "var(--fg)" : "var(--muted-fg)", letterSpacing:"-0.01em", textTransform:"uppercase" }}>{p.name}</span>
+                    <span className="badge" style={{ fontSize:8, background:`${c}18`, color:c, border:`2px solid ${c}30` }}>{labels[p.id]}</span>
+                  </div>
+                  <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+                    <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)" }}>LV{p.level}</span>
+                    <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)" }}>{p.xp} XP</span>
+                    <span style={{ fontSize:9, color:"var(--muted-fg)" }}>🔥{p.streak}</span>
+                  </div>
+                </div>
+                {active && <div style={{ fontSize:10, color:c }}>▶</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MasteryPanel({ profile }){
+  const branches = ["Algebra","Geometry","Statistics"];
+  return (
+    <div className="panel" style={{ padding:16 }}>
+      <div className="section-label">Branch Mastery</div>
+      <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+        {branches.map(b => {
+          const nodes = SKILL_TREE.filter(n => n.branch === b);
+          const avg = Math.round(nodes.reduce((s,n) => s + (profile.mastery[n.id] ?? 0), 0) / nodes.length);
+          const c = BRANCH_COLORS[b];
+          const mastered = nodes.filter(n => (profile.mastery[n.id] ?? 0) >= MASTERY_THRESHOLD).length;
+          return (
+            <div key={b}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                  <div style={{ width:3, height:14, background:c.primary }} />
+                  <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:11, fontWeight:700, color:"var(--fg)", letterSpacing:"0.08em", textTransform:"uppercase" }}>{b}</span>
+                </div>
+                <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                  <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)" }}>{mastered}/{nodes.length}</span>
+                  <span className="font-mono" style={{ fontSize:11, color:c.primary, fontWeight:700 }}>{avg}%</span>
+                </div>
+              </div>
+              <div className="mastery-track">
+                <div style={{ height:"100%", width:avg + "%", background:c.primary, transition:"width 0.6s ease" }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ActivityLog({ entries }){
+  return (
+    <div className="panel" style={{ padding:16, flex:1, minHeight:0, display:"flex", flexDirection:"column" }}>
+      <div className="section-label">Chronicle</div>
+      {entries.length === 0 && (
+        <div className="font-mono" style={{ fontSize:11, color:"var(--muted-fg)", textAlign:"left", marginTop:8 }}>
+          — No activity yet —<br/>
+          <span style={{ opacity:0.5 }}>Start a quest to begin</span>
+        </div>
+      )}
+      <div style={{ overflow:"auto", flex:1 }}>
+        {entries.map((e,i) => (
+          <div key={i} className={`log-item log-${e.type}`} style={{ color:"var(--fg)" }}>
+            <span style={{ marginRight:6, fontSize:10, fontFamily:"'Space Mono',monospace" }}>{e.type === "correct" ? "✓" : e.type === "wrong" ? "✗" : e.type === "refresher" ? "↺" : e.type === "mastered" ? "★" : "·"}</span>
+            <span style={{ fontSize:11 }}>{e.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function QuestMap({ profile, onQuestClick, recommendedId, remedialNodes }){
+  const [hovered, setHovered] = useState(null);
+  const width = 880, height = 620;
+  function getNodeVisuals(node){
+    const status = nodeStatus(node, profile);
+    const c = BRANCH_COLORS[node.branch];
+    switch(status){
+      case "mastered":    return { fill:c.primary, stroke:c.primary, textColor:"#080c14", opacity:1 };
+      case "in_progress": return { fill:"#0d1220", stroke:c.primary, textColor:c.primary, opacity:1 };
+      case "available":   return { fill:"#111827", stroke:c.ring, textColor:c.soft, opacity:0.9 };
+      default:            return { fill:"#0d1220", stroke:"rgba(99,131,190,0.2)", textColor:"rgba(154,143,122,0.4)", opacity:0.5 };
+    }
+  }
+  // Position remedial nodes offset from their parent node
+  function remedialPos(parentNode, index){
+    return { x: parentNode.x + 90 + (index * 20), y: parentNode.y - 80 - (index * 10) };
+  }
+  return (
+    <div className="panel" style={{ display:"flex", flexDirection:"column", height:"100%" }}>
+      <div style={{ padding:"14px 18px 12px", borderBottom:"2px solid var(--border)", display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:10 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+          <div style={{ width:3, height:20, background:"var(--accent)" }} />
+          <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:15, fontWeight:700, letterSpacing:"-0.01em", color:"var(--fg)", textTransform:"uppercase" }}>QUEST MAP</span>
+          <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.16em" }}>GRADE 10 MATH</span>
+        </div>
+        <div style={{ display:"flex", gap:14 }}>
+          {[{color:"#DFE104",label:"MASTERED"},{color:"#38bdf8",label:"ACTIVE"},{color:"#60a5fa",label:"REMEDIAL"},{color:"rgba(161,161,170,0.4)",label:"LOCKED"}].map(({color,label}) => (
+            <div key={label} style={{ display:"flex", alignItems:"center", gap:5 }}>
+              <div style={{ width:6, height:6, background:color }} />
+              <span className="font-mono" style={{ fontSize:8, color:"var(--muted-fg)", letterSpacing:"0.14em" }}>{label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ flex:1, overflow:"auto", position:"relative" }}>
+        <div className="map-grid" style={{ width:"100%", height:"100%", minHeight:500, padding:12 }}>
+          <svg viewBox={`0 0 ${width} ${height}`} style={{ width:"100%", height:"auto", maxHeight:560 }}>
+            <defs>
+              <filter id="glow-gold" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="glow-cyan" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="glow-remedial" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            {SKILL_TREE.map(node => node.prereqs.map(pid => {
+              const parent = SKILL_TREE.find(n => n.id === pid);
+              if (!parent) return null;
+              const active = (profile.mastery[pid] ?? 0) >= 50;
+              const c = BRANCH_COLORS[node.branch];
+              return (
+                <line key={node.id+"-"+pid} x1={parent.x} y1={parent.y} x2={node.x} y2={node.y} stroke={active ? c.primary : "rgba(99,131,190,0.15)"} strokeWidth={active ? 2 : 1.5} strokeDasharray={active ? "0" : "6 5"} opacity={active ? 0.5 : 0.4} strokeLinecap="round" />
+              );
+            }))}
+
+            {/* Remedial nodes — rendered below regular nodes so they appear behind */}
+            {(remedialNodes || []).map((rn, idx) => {
+              const parentNode = SKILL_TREE.find(n => n.id === rn.id);
+              if (!parentNode) return null;
+              const pos = remedialPos(parentNode, idx);
+              const r = 22;
+              return (
+                <g key={rn.uid} style={{ cursor:"pointer" }} onClick={() => onQuestClick({ ...parentNode, isRefresher:true, _remedialEntry:rn })} onMouseEnter={() => setHovered("remedial-"+rn.uid)} onMouseLeave={() => setHovered(null)}>
+                  {/* dashed connector line from parent node to remedial node */}
+                  <line x1={parentNode.x} y1={parentNode.y} x2={pos.x} y2={pos.y} stroke="#00d4ff" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.6" strokeLinecap="round"/>
+                  {/* outer pulse ring */}
+                  <circle cx={pos.x} cy={pos.y} r={r+10} fill="none" stroke="#00d4ff" strokeWidth="1.5" opacity="0.25" className="pulse-ring"/>
+                  {/* glow */}
+                  <circle cx={pos.x} cy={pos.y} r={r+4} fill="#00d4ff" opacity="0.08" filter="url(#glow-remedial)"/>
+                  {/* main circle */}
+                  <circle cx={pos.x} cy={pos.y} r={r} fill="#0d1a2a" stroke="#00d4ff" strokeWidth="2" filter="url(#glow-cyan)"/>
+                  {/* icon */}
+                  <text x={pos.x} y={pos.y+1} textAnchor="middle" dominantBaseline="middle" fontSize="16">{"↺"}</text>
+                  {/* label */}
+                  <text x={pos.x} y={pos.y+r+14} textAnchor="middle" fontSize="9" fontWeight="700" fill="#00d4ff" fontFamily="'Cinzel',sans-serif" letterSpacing="0.06em">REMEDIAL</text>
+                  <text x={pos.x} y={pos.y+r+25} textAnchor="middle" fontSize="8" fill="rgba(0,212,255,0.7)" fontFamily="'JetBrains Mono',monospace">{parentNode.title.length > 10 ? parentNode.title.slice(0,9)+"…" : parentNode.title}</text>
+                  {hovered === "remedial-"+rn.uid && (
+                    <g>
+                      <rect x={pos.x-80} y={pos.y-r-46} width={160} height={36} rx="3" fill="#100d08" stroke="rgba(0,212,255,0.5)" strokeWidth="1"/>
+                      <text x={pos.x} y={pos.y-r-30} textAnchor="middle" fontSize="10" fill="#00d4ff" fontFamily="'Cinzel',serif">↺ Refresher Quest</text>
+                      <text x={pos.x} y={pos.y-r-16} textAnchor="middle" fontSize="9" fill="rgba(232,220,200,0.7)" fontFamily="'IM Fell English',serif">Click to attempt review</text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {SKILL_TREE.map(node => {
+              const status = nodeStatus(node, profile);
+              const v = getNodeVisuals(node);
+              const m = profile.mastery[node.id] ?? 0;
+              const isReco = recommendedId === node.id;
+              const c = BRANCH_COLORS[node.branch];
+              const r = 30;
+              const circumference = 2 * Math.PI * (r + 8);
+              return (
+                <g key={node.id} className={`quest-node ${status === "locked" ? "locked" : ""}`} onClick={() => status !== "locked" && onQuestClick(node)} onMouseEnter={() => setHovered(node.id)} onMouseLeave={() => setHovered(null)} opacity={v.opacity}>
+                  {isReco && <circle cx={node.x} cy={node.y} r={r} className="pulse-ring" stroke={c.primary} />}
+                  {isReco && <circle cx={node.x} cy={node.y} r={r+4} fill="none" stroke={c.primary} strokeWidth="1" opacity="0.3" />}
+                  {status !== "locked" && m > 0 && (
+                    <circle cx={node.x} cy={node.y} r={r+8} fill="none" stroke={c.primary} strokeWidth="2" strokeDasharray={`${(m/100) * circumference} ${circumference}`} strokeDashoffset={circumference/4} transform={`rotate(-90 ${node.x} ${node.y})`} strokeLinecap="round" opacity="0.6" />
+                  )}
+                  <circle cx={node.x} cy={node.y} r={r} fill={v.fill} stroke={v.stroke} strokeWidth={isReco ? "2.5" : "1.5"} filter={status === "mastered" ? "url(#glow-gold)" : isReco ? "url(#glow-cyan)" : "none"} />
+                  {status === "mastered" && <circle cx={node.x} cy={node.y} r={r} fill={c.primary} opacity="0.12" />}
+                  <text x={node.x} y={node.y+6} textAnchor="middle" fontSize="20" dominantBaseline="middle">{status === "locked" ? "\u{1F512}" : node.emoji}</text>
+                  {status === "mastered" && (
+                    <g>
+                      <circle cx={node.x+r-4} cy={node.y-r+4} r={9} fill={c.primary} stroke="#080c14" strokeWidth="1.5" />
+                      <text x={node.x+r-4} y={node.y-r+4} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="#080c14" fontWeight="bold">{"★"}</text>
+                    </g>
+                  )}
+                  <text x={node.x} y={node.y+r+16} textAnchor="middle" fontSize="11" fontWeight="600" fill={v.textColor} fontFamily="'Cinzel',sans-serif" letterSpacing="0.06em">{node.title.length > 14 ? node.title.slice(0,13) + "…" : node.title}</text>
+                  {status !== "locked" && <text x={node.x} y={node.y+r+28} textAnchor="middle" fontSize="9" fill={v.stroke} fontFamily="'JetBrains Mono',monospace" opacity="0.8">{m}%</text>}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+        {hovered && !String(hovered).startsWith("remedial-") && (() => {
+          const n = SKILL_TREE.find(x => x.id === hovered);
+          if (!n) return null;
+          const m = profile.mastery[n.id] ?? 0;
+          const s = nodeStatus(n, profile);
+          const c = BRANCH_COLORS[n.branch];
+          return (
+            <div className="tooltip-card slide-in" style={{ position:"absolute", bottom:12, left:12, maxWidth:280, pointerEvents:"none" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
+                <span style={{ fontSize:16 }}>{n.emoji}</span>
+                <div>
+                  <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:13, fontWeight:700, color:c.primary, letterSpacing:"-0.01em", textTransform:"uppercase" }}>{n.title}</div>
+                  <div className="badge" style={{ fontSize:8, background:`${c.primary}18`, color:c.primary, border:`2px solid ${c.primary}30`, marginTop:2 }}>{n.branch}</div>
+                </div>
+              </div>
+              <div style={{ fontSize:12, color:"var(--muted-fg)", marginBottom:8, lineHeight:1.5 }}>{n.desc}</div>
+              <div className="font-mono" style={{ fontSize:9, color:s === "locked" ? "#ef4444" : s === "mastered" ? "var(--accent)" : c.primary, letterSpacing:"0.1em", textTransform:"uppercase" }}>{s === "locked" ? "✕ LOCKED — complete prerequisites first" : s === "mastered" ? `★ MASTERED · ${m}%` : `MASTERY: ${m}% — click to attempt`}</div>
+            </div>
+          );
+        })()}
+      </div>
+    </div>
+  );
+}
+
+function AIRecommendationCard({ recommendation, loading, error, onRefresh, usingGemini, onNavigate }){
+  const node = recommendation?.nodeId && SKILL_TREE.find(n => n.id === recommendation.nodeId);
+  const c = node ? BRANCH_COLORS[node.branch] : null;
+  return (
+    <div className="panel" style={{ padding:16, position:"relative", overflow:"hidden", borderTop:"3px solid var(--accent)" }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <div style={{ width:3, height:16, background:"var(--accent)" }} />
+          <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:12, fontWeight:700, color:"var(--fg)", letterSpacing:"0.12em", textTransform:"uppercase" }}>Oracle</span>
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+          <div style={{ width:5, height:5, background:usingGemini ? "#22c55e" : "var(--border)" }} />
+          <span className="font-mono" style={{ fontSize:8, color:"var(--muted-fg)", letterSpacing:"0.14em" }}>{usingGemini ? "GEMINI" : "LOCAL"}</span>
+        </div>
+      </div>
+      {loading && (
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"12px 0" }}>
+          <div style={{ width:14, height:14, border:"2px solid var(--muted)", borderTopColor:"var(--accent)", animation:"spin 0.8s linear infinite" }} />
+          <span className="font-mono" style={{ fontSize:11, color:"var(--muted-fg)" }}>PROCESSING…</span>
+        </div>
+      )}
+      {!loading && node && (
+        <div>
+          <div style={{ background:`${c.primary}08`, border:`2px solid ${c.primary}30`, borderLeft:`3px solid ${c.primary}`, padding:"12px 14px", marginBottom:12 }}>
+            <div className="font-mono" style={{ fontSize:8, color:`${c.primary}`, letterSpacing:"0.18em", marginBottom:6, textTransform:"uppercase" }}>▶ Next Quest</div>
+            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+              <span style={{ fontSize:20 }}>{node.emoji}</span>
+              <div>
+                <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:14, fontWeight:700, color:c.primary, letterSpacing:"-0.01em", textTransform:"uppercase" }}>{node.title}</div>
+                <div className="badge" style={{ fontSize:8, background:`${c.primary}15`, color:c.primary, border:`2px solid ${c.primary}25` }}>{node.branch}</div>
+              </div>
+            </div>
+          </div>
+          <p style={{ fontSize:13, color:"var(--muted-fg)", lineHeight:1.6, marginBottom:14 }}>{recommendation.reason}</p>
+          <div style={{ display:"flex", gap:8 }}>
+            <button className="btn-primary" style={{ flex:1 }} onClick={() => onNavigate(node)}>Begin Quest</button>
+            <button className="btn-ghost" onClick={onRefresh} style={{ padding:"10px 14px" }}>↺</button>
+          </div>
+        </div>
+      )}
+      {!loading && !node && recommendation && <p style={{ fontSize:12, color:"var(--muted-fg)", lineHeight:1.6 }}>{recommendation.reason}</p>}
+      {!loading && error && <div style={{ fontSize:11, color:"var(--muted-fg)" }}>{error}</div>}
+    </div>
+  );
+}
+
+function SettingsModal({ open, onClose, apiKey, setApiKey }){
+  const [draft, setDraft] = useState(apiKey);
+  useEffect(() => { if (open) setDraft(apiKey); }, [open, apiKey]);
+  if (!open) return null;
+  return (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(6px)", zIndex:50, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }} onClick={onClose}>
+      <div className="panel slide-in" style={{ maxWidth:440, width:"100%", padding:28, borderTop:"3px solid var(--accent)" }} onClick={e => e.stopPropagation()}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
+          <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:16, fontWeight:700, color:"var(--fg)", letterSpacing:"-0.01em", textTransform:"uppercase" }}>Settings</div>
+          <button onClick={onClose} style={{ background:"none", border:"none", color:"var(--muted-fg)", fontSize:20, cursor:"pointer", lineHeight:1 }}>×</button>
+        </div>
+        <div className="divider" style={{ marginBottom:20 }} />
+        <p style={{ fontSize:13, color:"var(--muted-fg)", marginBottom:16, lineHeight:1.6 }}>Add your <span style={{ color:"var(--accent)", fontWeight:700 }}>Gemini API key</span> to enable smart recommendations. Without it, a local algorithm guides you.</p>
+        <label style={{ fontFamily:"'Space Mono',monospace", fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.18em", display:"block", marginBottom:6, textTransform:"uppercase", fontWeight:700 }}>Gemini API Key</label>
+        <input type="password" value={draft} onChange={e => setDraft(e.target.value)} placeholder="AIzaSy..." className="rune-input" style={{ fontFamily:"'Space Mono',monospace", fontSize:12 }} />
+        <div style={{ background:"var(--muted)", border:"2px solid var(--border)", padding:"10px 14px", marginTop:12, fontSize:11, color:"var(--muted-fg)" }}>🔒 Key is stored in React state only — not persisted.</div>
+        <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
+          <button className="btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn-primary" onClick={() => { setApiKey(draft.trim()); onClose(); }}>Save Key</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuestModal({ quest, questions, onAnswer, onClose, queueHint, modalKey }){
+  // No useEffect needed — parent passes a stable `modalKey` prop and renders
+  // this component with key={modalKey}. React remounts the component (resetting
+  // all state) only when modalKey changes, which the parent controls precisely:
+  // only on genuine new quest open, NOT when a refresher is queued mid-session.
+  const [choice, setChoice] = useState(null);
+  const [result, setResult] = useState(null);
+  const [qIndex, setQIndex] = useState(0);
+  const [showFly, setShowFly] = useState(false);
+  const [confetti, setConfetti] = useState([]);
+
+  if (!quest || !questions || questions.length === 0) return null;
+  const currentQ = questions[qIndex];
+  const isRefresher = quest.isRefresher;
+  const xpValue = isRefresher ? 8 : 15;
+  const c = BRANCH_COLORS[quest.branch] || BRANCH_COLORS.Algebra;
+  const headerColor = isRefresher ? "#00d4ff" : c.primary;
+
+  function launchConfetti(){
+    const palette = ["#f0c040","#e8b84b","#c9a227","#2ecc71","#ff6b35","#7ee8fa"];
+    const pieces = Array.from({ length:22 }, (_,i) => ({
+      id: Date.now() + i,
+      left: 40 + Math.random() * 20,
+      top: 30 + Math.random() * 10,
+      dx: (Math.random() - 0.5) * 240 + "px",
+      dy: (Math.random() * -180 - 60) + "px",
+      color: palette[i % palette.length],
+      delay: Math.random() * 80 + "ms",
+    }));
+    setConfetti(pieces);
+    setTimeout(() => setConfetti([]), 1200);
+  }
+  function submit(){
+    if (choice === null) return;
+    const correct = choice === currentQ.correct;
+    setResult(correct ? "correct" : "wrong");
+    if (correct) { setShowFly(true); launchConfetti(); setTimeout(() => setShowFly(false), 1100); }
+    onAnswer({ correct, quest, question:currentQ, xpValue });
+  }
+  function next(){
+    if (qIndex + 1 < questions.length) { setQIndex(qIndex + 1); setChoice(null); setResult(null); }
+    else onClose();
+  }
+
+  return (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:40, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }} onClick={onClose}>
+      <div className="panel slide-in" style={{ maxWidth:520, width:"100%", overflow:"hidden", position:"relative", borderTop:`3px solid ${headerColor}` }} onClick={e => e.stopPropagation()}>
+        <div style={{ position:"relative", padding:"18px 20px 16px", borderBottom:"2px solid var(--border)", background:`${headerColor}06` }}>
+          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+            <div style={{ width:44, height:44, border:`2px solid ${headerColor}60`, background:`${headerColor}10`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:20 }}>{isRefresher ? "↺" : quest.emoji}</div>
+            <div style={{ flex:1 }}>
+              <div className="font-mono" style={{ fontSize:8, color:headerColor, letterSpacing:"0.2em", marginBottom:3, textTransform:"uppercase" }}>{isRefresher ? "REFRESHER PROTOCOL" : `${quest.branch?.toUpperCase()} QUEST`}</div>
+              <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:17, fontWeight:700, color:"var(--fg)", letterSpacing:"-0.02em", textTransform:"uppercase" }}>{isRefresher ? `Review: ${quest.title}` : quest.title}</div>
+            </div>
+            <button onClick={onClose} style={{ background:"none", border:"none", color:"var(--muted-fg)", fontSize:20, cursor:"pointer", lineHeight:1 }}>×</button>
+          </div>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginTop:10 }}>
+            <div style={{ display:"flex", gap:14 }}>
+              <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.12em" }}>Q {qIndex+1}/{questions.length}</span>
+              <span className="font-mono" style={{ fontSize:9, color:headerColor, letterSpacing:"0.12em", fontWeight:700 }}>+{xpValue} XP</span>
+            </div>
+            {queueHint && <div style={{ fontSize:9, color:"#60a5fa", background:"rgba(96,165,250,0.06)", border:"2px solid rgba(96,165,250,0.20)", padding:"2px 8px", fontFamily:"'Space Mono',monospace", letterSpacing:"0.08em" }}>{queueHint}</div>}
+          </div>
+          {showFly && <div className="xp-fly font-mono" style={{ position:"absolute", right:20, top:14, color:"var(--accent)", fontWeight:700, fontSize:16, pointerEvents:"none" }}>+{xpValue} XP</div>}
+          {confetti.map(p => (
+            <div key={p.id} className="confetti-piece" style={{ left:p.left+"%", top:p.top+"%", background:p.color, animationDelay:p.delay, "--dx":p.dx, "--dy":p.dy, boxShadow:`0 0 6px ${p.color}80` }} />
+          ))}
+        </div>
+        <div style={{ padding:20 }}>
+          <p style={{ fontSize:16, fontWeight:500, color:"var(--fg)", lineHeight:1.6, marginBottom:18 }}>{currentQ.q}</p>
+          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:16 }}>
+            {currentQ.choices.map((ch,i) => {
+              const selected = choice === i;
+              const showCorrect = result && i === currentQ.correct;
+              const showWrong = result === "wrong" && i === choice;
+              let cls = "option-card";
+              if (showCorrect) cls += " correct";
+              else if (showWrong) cls += " wrong";
+              else if (selected) cls += " selected";
+              return (
+                <button key={i} className={cls} disabled={result !== null} onClick={() => setChoice(i)}>
+                  <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+                    <span className="font-mono" style={{ fontSize:10, opacity:0.5, width:16, fontWeight:700 }}>{String.fromCharCode(65+i)}</span>
+                    <span>{ch}</span>
+                    {showCorrect && <span style={{ marginLeft:"auto", color:"#22c55e", fontSize:13 }}>✓</span>}
+                    {showWrong && <span style={{ marginLeft:"auto", color:"#ef4444", fontSize:13 }}>✗</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {result && (
+            <div style={{ padding:"12px 14px", marginBottom:16, background:result === "correct" ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)", border:`2px solid ${result === "correct" ? "rgba(34,197,94,0.3)" : "rgba(239,68,68,0.3)"}`, borderLeft:`4px solid ${result === "correct" ? "#22c55e" : "#ef4444"}` }}>
+              <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontSize:12, fontWeight:700, color:result === "correct" ? "#86efac" : "#fca5a5", marginBottom:6, letterSpacing:"0.08em", textTransform:"uppercase" }}>{result === "correct" ? "✓ CORRECT" : "✗ INCORRECT — Study the hint below"}</div>
+              <div style={{ fontSize:13, color:"var(--muted-fg)", lineHeight:1.5 }}>{currentQ.hint}</div>
+              {result === "wrong" && !isRefresher && <div className="font-mono" style={{ fontSize:9, color:"#60a5fa", marginTop:6, letterSpacing:"0.1em", textTransform:"uppercase" }}>↺ Refresher queued for this topic</div>}
+            </div>
+          )}
+          <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
+            {!result && <button className="btn-primary" onClick={submit} disabled={choice === null}>Submit Answer</button>}
+            {result && <button className="btn-primary" onClick={next}>{qIndex + 1 < questions.length ? "Next Question →" : "Complete Quest"}</button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdaptiveQuestApp({ onSignOut }){
+  const [profiles, setProfiles] = useState(() => JSON.parse(JSON.stringify(INITIAL_PROFILES)));
+  const [activeId, setActiveId] = useState("struggling");
+  const activeProfile = profiles[activeId];
+  const [geminiKey, setGeminiKey] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [recommendation, setRecommendation] = useState(null);
+  const [recoLoading, setRecoLoading] = useState(false);
+  const [recoError, setRecoError] = useState(null);
+  const [usingGemini, setUsingGemini] = useState(false);
+  const [questQueue, setQuestQueue] = useState([]);
+  const activeQuest = questQueue[0] || null;
+  const [modalKey, setModalKey] = useState(0); // increments only on true new-quest open
+  const [activityLog, setActivityLog] = useState([]);
+  const [remedialNodes, setRemedialNodes] = useState([]); // nodes shown on the quest map
+
+  const profilesRef = useRef(profiles);
+  const activeIdRef = useRef(activeId);
+  const geminiKeyRef = useRef(geminiKey);
+  useEffect(() => { profilesRef.current = profiles; }, [profiles]);
+  useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
+  useEffect(() => { geminiKeyRef.current = geminiKey; }, [geminiKey]);
+
+  const refreshRecommendation = useCallback(async function(){
+    const currentActiveId = activeIdRef.current;
+    const currentProfiles = profilesRef.current;
+    const currentKey = geminiKeyRef.current;
+    setRecoLoading(true); setRecoError(null);
+    if (currentKey && currentKey.length > 10) {
+      try {
+        const r = await geminiRecommend({ apiKey:currentKey, profile:currentProfiles[currentActiveId] });
+        setRecommendation(r); setUsingGemini(true);
+      } catch(e) {
+        setRecoError("\u{1F916} Smart AI running in offline mode");
+        setRecommendation(mockRecommend(currentProfiles[currentActiveId])); setUsingGemini(false);
+      }
+    } else {
+      setRecommendation(mockRecommend(currentProfiles[currentActiveId])); setUsingGemini(false);
+    }
+    setRecoLoading(false);
+  }, []);
+  useEffect(() => { refreshRecommendation(); }, [activeId, refreshRecommendation]);
+  function logActivity(entry){ setActivityLog(prev => [{ ...entry, ts:Date.now() }, ...prev].slice(0,25)); }
+  function openQuest(node){
+    // If clicking a remedial node from the map, launch the refresher quest directly
+    if (node._remedialEntry) {
+      const bank = QUESTIONS[node.id];
+      if (!bank || !bank.refresher?.length) return;
+      const refresherQs = bank.refresher.map(q => ({ ...q }));
+      setQuestQueue([{ quest:{ ...node, isRefresher:true, _remedialEntry:undefined }, questions:refresherQs }]);
+      setRemedialNodes(prev => prev.filter(rn => rn.uid !== node._remedialEntry.uid));
+      setModalKey(k => k + 1); // new quest session — remount modal
+      return;
+    }
+    const bank = QUESTIONS[node.id];
+    if (!bank) return;
+    const standardQs = bank.standard.map(q => ({ ...q }));
+    setQuestQueue([{ quest:{ ...node, isRefresher:false }, questions:standardQs }]);
+    setModalKey(k => k + 1); // new quest session — remount modal
+  }
+  function handleAnswer({ correct, quest, question, xpValue }){
+    setProfiles(prev => {
+      const profile = { ...prev[activeId] };
+      profile.mastery = { ...profile.mastery };
+      const prevM = profile.mastery[quest.id] ?? 0;
+      if (correct) {
+        profile.mastery[quest.id] = Math.min(100, prevM + (quest.isRefresher ? 6 : 12));
+        profile.xp = profile.xp + xpValue;
+        profile.level = levelFromXp(profile.xp);
+        profile.streak = profile.streak + 1;
+        profile.recentMistakes = profile.recentMistakes.filter(id => id !== quest.id);
+        if (profile.mastery[quest.id] >= MASTERY_THRESHOLD && !profile.completed.includes(quest.id)) {
+          profile.completed = [...profile.completed, quest.id];
+          setTimeout(() => logActivity({ type:"mastered", text:`★ Mastered "${quest.title}"!` }), 10);
+        }
+      } else {
+        profile.mastery[quest.id] = Math.max(0, prevM - 2);
+        profile.streak = 0;
+        if (!profile.recentMistakes.includes(quest.id)) profile.recentMistakes = [quest.id, ...profile.recentMistakes].slice(0,4);
+      }
+      return { ...prev, [activeId]:profile };
+    });
+    logActivity({ type:correct ? "correct" : "wrong", text:correct ? `Answered correctly — "${quest.title}" · +${xpValue} XP` : `Incorrect on "${quest.title}" — refresher queued` });
+    if (!correct && !quest.isRefresher) {
+      const refresherBank = QUESTIONS[quest.id]?.refresher;
+      if (refresherBank?.length > 0) {
+        const uid = `${quest.id}-${Date.now()}`;
+        const refresherEntry = { quest:{ ...quest, isRefresher:true }, questions:refresherBank.map(q => ({ ...q })) };
+        logActivity({ type:"refresher", text:`Refresher protocol inserted for "${quest.title}"` });
+        // Insert into the modal queue (so refresher runs after current quest closes)
+        setQuestQueue(q => { const [current, ...rest] = q; return [current, refresherEntry, ...rest]; });
+        // Also add a visible remedial node to the quest map
+        setRemedialNodes(prev => {
+          // Don't duplicate if one already exists for this topic
+          if (prev.some(rn => rn.id === quest.id)) return prev;
+          return [...prev, { id: quest.id, uid, title: quest.title }];
+        });
+      }
+    }
+  }
+  function closeQuest(){
+    const closing = questQueue[0];
+    const remaining = questQueue.slice(1);
+    setQuestQueue(remaining);
+    // If the queue has a next item (e.g. the refresher quest), it's a new session
+    if (remaining.length > 0) {
+      setModalKey(k => k + 1);
+    }
+    // If we just finished a refresher quest, remove its map node
+    if (closing?.quest?.isRefresher) {
+      setRemedialNodes(prev => prev.filter(rn => rn.id !== closing.quest.id));
+    }
+    setTimeout(() => refreshRecommendation(), 50);
+  }
+
+  // Clear remedial nodes when switching student profiles
+  useEffect(() => { setRemedialNodes([]); }, [activeId]);
+
+  const recommendedId = recommendation?.nodeId;
+  const queueHint = questQueue.length > 1 ? `↺ ${questQueue.length - 1} follow-up quest${questQueue.length - 1 > 1 ? "s" : ""} queued` : null;
+
+  return (
+    <div className="dash-root">
+      {onSignOut && <button className="signout-btn" onClick={onSignOut}>{"✦ Sign Out"}</button>}
+      <Header profile={activeProfile} onOpenSettings={() => setSettingsOpen(true)} />
+      <main className="dash-grid" style={{ flex:1, maxWidth:1400, margin:"0 auto", width:"100%", padding:"20px 24px", display:"grid", gridTemplateColumns:"240px 1fr 260px", gap:16, alignItems:"start" }}>
+        <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+          <ProfileSwitcher activeId={activeId} profiles={profiles} onSelect={setActiveId} />
+          <MasteryPanel profile={activeProfile} />
+        </div>
+        <div style={{ minHeight:580 }}>
+          <QuestMap profile={activeProfile} onQuestClick={openQuest} recommendedId={recommendedId} remedialNodes={remedialNodes} />
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", gap:12, minHeight:580 }}>
+          <AIRecommendationCard recommendation={recommendation} loading={recoLoading} error={recoError} onRefresh={refreshRecommendation} usingGemini={usingGemini} onNavigate={openQuest} />
+          <ActivityLog entries={activityLog} />
+        </div>
+      </main>
+      <footer style={{ borderTop:"2px solid var(--border)", padding:"12px 24px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+        <span className="font-mono" style={{ fontSize:9, color:"var(--muted-fg)", letterSpacing:"0.2em", textTransform:"uppercase" }}>ADAPTIVE QUEST ENGINE</span>
+        <span className="font-mono" style={{ fontSize:9, color:"var(--border)", letterSpacing:"0.16em" }}>BONFIRE LIT · SYSTEM READY</span>
+      </footer>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} apiKey={geminiKey} setApiKey={k => { setGeminiKey(k); setTimeout(refreshRecommendation, 10); }} />
+      <QuestModal key={modalKey} modalKey={modalKey} quest={activeQuest?.quest} questions={activeQuest?.questions} onAnswer={handleAnswer} onClose={closeQuest} queueHint={queueHint} />
+    </div>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState(null);
+  return user
+    ? <AdaptiveQuestApp onSignOut={() => setUser(null)} />
+    : <Login onLogin={setUser} />;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
